@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Rotating Earth Globe</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --panel-bg: rgba(10, 12, 20, 0.65);
+      --panel-border: rgba(255, 255, 255, 0.15);
+      --accent: #70d6ff;
+      --accent-2: #ffd670;
+      --text: #e7f1ff;
+      --muted: #9db0c0;
+    }
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: radial-gradient(1200px 800px at 70% 30%, #0d1323 0%, #050810 60%, #02050b 100%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji", sans-serif;
+      overflow: hidden;
+    }
+    #app {
+      position: fixed;
+      inset: 0;
+    }
+    canvas {
+      display: block;
+    }
+    .panel {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+      user-select: none;
+      min-width: 260px;
+    }
+    .panel h1 {
+      margin: 0 0 8px 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    .panel .sub {
+      margin: 0 0 10px 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 8px 0;
+    }
+    .row label {
+      font-size: 13px;
+      white-space: nowrap;
+      width: 72px;
+      color: var(--muted);
+    }
+    .row input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+    }
+    .row input[type="checkbox"] {
+      accent-color: var(--accent-2);
+      transform: translateY(1px);
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--panel-border);
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      transition: transform .05s ease, background .2s ease, border-color .2s ease, color .2s ease;
+    }
+    .btn:hover {
+      background: rgba(255,255,255,0.12);
+      border-color: rgba(255,255,255,0.25);
+    }
+    .btn:active {
+      transform: translateY(1px);
+    }
+    .kpi {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .kpi .dot {
+      width: 8px; height: 8px; border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+    }
+
+    /* Title badge */
+    .badge {
+      position: fixed;
+      right: 16px;
+      top: 16px;
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      padding: 8px 10px;
+      border-radius: 999px;
+      backdrop-filter: blur(6px);
+    }
+
+    /* Loader overlay */
+    #loader {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(1200px 800px at 30% 30%, #0d1323 0%, #050810 60%, #02050b 100%);
+      transition: opacity .4s ease, visibility .4s ease;
+      z-index: 5;
+    }
+    #loader.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .load-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      text-align: center;
+      min-width: 260px;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.45);
+      backdrop-filter: blur(6px);
+    }
+    .load-card h2 {
+      margin: 0 0 6px 0;
+      font-size: 16px;
+    }
+    .progress {
+      margin-top: 10px;
+      height: 8px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--panel-border);
+    }
+    .bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), #7effb2);
+      box-shadow: 0 0 16px rgba(112,214,255,0.6) inset;
+      transition: width .2s ease;
+    }
+    .credit {
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Help */
+    .help {
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .help .tip {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--muted);
+      backdrop-filter: blur(6px);
+    }
+    a {
+      color: #a2d2ff;
+      text-decoration: none;
+    }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <div id="loader">
+    <div class="load-card">
+      <h2>Loading Earth…</h2>
+      <div class="kpi"><span class="dot"></span><span id="progress-label">Initializing</span></div>
+      <div class="progress"><div class="bar" id="progress-bar"></div></div>
+      <div class="credit">Textures: NASA Blue Marble (via public mirrors)</div>
+    </div>
+  </div>
+
+  <div class="panel" role="region" aria-label="Controls">
+    <h1>Rotating Earth</h1>
+    <p class="sub">Interactive 3D globe with clouds and stars</p>
+
+    <div class="row">
+      <label for="speed">Speed</label>
+      <input id="speed" type="range" min="0" max="3" step="0.01" value="1" />
+      <span id="speedVal" aria-live="polite" style="width: 32px; text-align: right; font-size: 12px; color: var(--muted);">1.0x</span>
+    </div>
+    <div class="row">
+      <button class="btn" id="toggle">Pause</button>
+      <label class="kpi" title="Frames per second"><span class="dot" id="fps-dot" style="background:#7effb2; box-shadow:0 0 12px #7effb2"></span><span id="fps">60 FPS</span></label>
+    </div>
+    <div class="row">
+      <label for="clouds">Clouds</label>
+      <input id="clouds" type="checkbox" checked />
+      <label for="stars" style="width:auto; margin-left:auto">Stars</label>
+      <input id="stars" type="checkbox" checked />
+    </div>
+  </div>
+
+  <div class="badge">Drag to orbit • Scroll to zoom • Space to pause</div>
+  <div class="help"><div class="tip">Tip: Try toggling clouds and adjusting speed</div></div>
+
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+    import { OrbitControls } from 'https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+    // DOM
+    const container = document.getElementById('app');
+    const loaderEl = document.getElementById('loader');
+    const progressBar = document.getElementById('progress-bar');
+    const progressLabel = document.getElementById('progress-label');
+    const speedInput = document.getElementById('speed');
+    const speedVal = document.getElementById('speedVal');
+    const toggleBtn = document.getElementById('toggle');
+    const cloudsChk = document.getElementById('clouds');
+    const starsChk = document.getElementById('stars');
+    const fpsEl = document.getElementById('fps');
+
+    // Scene setup
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x030711);
+
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 500);
+    camera.position.set(0, 0.6, 3.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.minDistance = 1.8;
+    controls.maxDistance = 10;
+    controls.enablePan = false;
+
+    // Lights: "sun" from one side + subtle ambient
+    const dirLight = new THREE.DirectionalLight(0xffffff, 2.1);
+    dirLight.position.set(5, 2, 5);
+    scene.add(dirLight);
+
+    const ambient = new THREE.AmbientLight(0x223344, 0.45);
+    scene.add(ambient);
+
+    // Group to hold Earth and clouds (rotated together)
+    const earthGroup = new THREE.Group();
+    scene.add(earthGroup);
+
+    // Stars
+    let stars = null;
+    function createStars() {
+      const starGeo = new THREE.BufferGeometry();
+      const starCount = 2000;
+      const positions = new Float32Array(starCount * 3);
+      for (let i = 0; i < starCount; i++) {
+        const r = 80 + Math.random() * 40; // radius
+        const theta = Math.acos(THREE.MathUtils.randFloatSpread(2)); // polar
+        const phi = Math.random() * 2 * Math.PI; // azimuth
+        const x = r * Math.sin(theta) * Math.cos(phi);
+        const y = r * Math.cos(theta);
+        const z = r * Math.sin(theta) * Math.sin(phi);
+        positions.set([x, y, z], i * 3);
+      }
+      starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const starMat = new THREE.PointsMaterial({
+        color: 0xffffff,
+        size: 0.6,
+        sizeAttenuation: true,
+        transparent: true,
+        opacity: 0.9
+      });
+      const points = new THREE.Points(starGeo, starMat);
+      points.name = 'stars';
+      return points;
+    }
+    stars = createStars();
+    scene.add(stars);
+
+    // Loading manager to track texture progress
+    const loadingManager = new THREE.LoadingManager();
+    loadingManager.onStart = () => {
+      progressLabel.textContent = 'Loading textures…';
+      progressBar.style.width = '5%';
+    };
+    loadingManager.onProgress = (url, loaded, total) => {
+      const p = Math.round((loaded / total) * 100);
+      progressBar.style.width = p + '%';
+      progressLabel.textContent = `Loading ${loaded}/${total}`;
+    };
+    loadingManager.onLoad = () => {
+      progressBar.style.width = '100%';
+      progressLabel.textContent = 'Ready';
+      setTimeout(() => loaderEl.classList.add('hidden'), 300);
+    };
+
+    // Textures
+    const loader = new THREE.TextureLoader(loadingManager);
+    const urls = {
+      earth: 'https://raw.githubusercontent.com/ajayns/threejs-earth/master/images/2_no_clouds_2k.jpg',
+      bump: 'https://raw.githubusercontent.com/ajayns/threejs-earth/master/images/elev_bump_2k.jpg',
+      spec: 'https://raw.githubusercontent.com/ajayns/threejs-earth/master/images/water_2k.png',
+      clouds: 'https://raw.githubusercontent.com/ajayns/threejs-earth/master/images/fair_clouds_2k.png'
+    };
+
+    const earthTex = loader.load(urls.earth, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; });
+    const bumpTex = loader.load(urls.bump, t => { t.anisotropy = 4; });
+    const specTex = loader.load(urls.spec, t => { t.anisotropy = 4; });
+    const cloudsTex = loader.load(urls.clouds, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; });
+
+    // Earth mesh
+    const earthGeom = new THREE.SphereGeometry(1, 96, 96);
+    const earthMat = new THREE.MeshPhongMaterial({
+      map: earthTex,
+      bumpMap: bumpTex,
+      bumpScale: 0.04,
+      specularMap: specTex,
+      specular: new THREE.Color(0x333333),
+      shininess: 12
+    });
+    const earthMesh = new THREE.Mesh(earthGeom, earthMat);
+    earthMesh.rotation.y = Math.PI; // initial orientation so continents face camera
+    earthGroup.add(earthMesh);
+
+    // Clouds mesh (slightly larger sphere with alpha)
+    const cloudsGeom = new THREE.SphereGeometry(1.008, 96, 96);
+    const cloudsMat = new THREE.MeshPhongMaterial({
+      map: cloudsTex,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.9,
+      blending: THREE.NormalBlending
+    });
+    const cloudsMesh = new THREE.Mesh(cloudsGeom, cloudsMat);
+    earthGroup.add(cloudsMesh);
+
+    // Subtle atmosphere glow (faked with outward-facing mesh)
+    const atmoGeom = new THREE.SphereGeometry(1.06, 64, 64);
+    const atmoMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(0x2a6fff),
+      transparent: true,
+      opacity: 0.08,
+      side: THREE.BackSide
+    });
+    const atmo = new THREE.Mesh(atmoGeom, atmoMat);
+    earthGroup.add(atmo);
+
+    // Controls UI handlers
+    let paused = false;
+    let speedFactor = parseFloat(speedInput.value);
+    speedInput.addEventListener('input', () => {
+      speedFactor = parseFloat(speedInput.value);
+      speedVal.textContent = speedFactor.toFixed(1) + 'x';
+    });
+    toggleBtn.addEventListener('click', () => {
+      paused = !paused;
+      toggleBtn.textContent = paused ? 'Resume' : 'Pause';
+    });
+    cloudsChk.addEventListener('change', () => {
+      cloudsMesh.visible = cloudsChk.checked;
+    });
+    starsChk.addEventListener('change', () => {
+      stars.visible = starsChk.checked;
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        toggleBtn.click();
+      }
+    });
+
+    // Animation loop
+    const clock = new THREE.Clock();
+    let lastFPSTime = 0;
+    let frameCount = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+
+      // Update FPS every 0.5s
+      frameCount++;
+      const time = clock.elapsedTime;
+      if (time - lastFPSTime >= 0.5) {
+        const fps = Math.round(frameCount / (time - lastFPSTime));
+        fpsEl.textContent = `${fps} FPS`;
+        frameCount = 0;
+        lastFPSTime = time;
+      }
+
+      if (!paused) {
+        const spin = 0.25 * speedFactor; // radians per second
+        earthMesh.rotation.y += spin * delta;
+        cloudsMesh.rotation.y += spin * 1.2 * delta;
+        if (stars) stars.rotation.y += 0.01 * delta;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // Resize handling
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth, h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+
+    // Graceful WebGL support check (optional: three.js throws if not supported)
+    try {
+      const gl = renderer.getContext();
+      if (!gl) throw new Error('No WebGL context');
+    } catch (e) {
+      loaderEl.classList.remove('hidden');
+      progressLabel.textContent = 'WebGL not supported in this browser.';
+    }
+  </script>
+</body>
+</html>
